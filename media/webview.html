@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{cspSource}} data:; style-src 'nonce-{{nonce}}'; script-src 'nonce-{{nonce}}';">
+  <title>GitPulse Arcade</title>
+  <style nonce="{{nonce}}">
+    :root {
+      color-scheme: dark;
+      --bg: #090b12;
+      --panel: #111522;
+      --panel-2: #171d2d;
+      --line: #252d40;
+      --text: #e8edff;
+      --muted: #929bb5;
+      --cyan: #31e7ff;
+      --pink: #ff4fd8;
+      --green: #4effa1;
+      --amber: #ffc857;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--text); background: radial-gradient(ellipse at 15% 0%, #171a36 0, var(--bg) 42%); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { max-width: 1500px; margin: auto; padding: 26px clamp(16px, 3vw, 42px) 50px; }
+    .topline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .logo { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #35e9ff88; border-radius: 12px; color: var(--cyan); background: #31e7ff12; box-shadow: 0 0 24px #31e7ff24; font-weight: 900; }
+    h1 { margin: 0; font-size: 19px; letter-spacing: .11em; }
+    .subtitle { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .status { color: var(--muted); font-size: 12px; }
+    .button { border: 1px solid var(--line); background: #151a28; border-radius: 10px; padding: 10px 14px; cursor: pointer; transition: .18s ease; }
+    .button:hover { border-color: var(--cyan); box-shadow: 0 0 16px #31e7ff20; }
+    .button.primary { border-color: #31e7ff88; color: #b7f8ff; background: linear-gradient(110deg, #123744, #20203e); font-weight: 700; }
+    .button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .hero { margin: 25px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; }
+    .hero h2 { margin: 0; font-size: clamp(23px, 3.4vw, 35px); letter-spacing: -.035em; }
+    .hero p { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .stats { display: flex; gap: 10px; }
+    .stat { min-width: 95px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: #111522aa; }
+    .stat strong { display: block; font-size: 19px; color: var(--cyan); }
+    .stat span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .12em; }
+    .toolbar { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px 14px 0 0; background: #101420; }
+    .search-wrap { position: relative; flex: 1; }
+    .search-wrap:before { content: "⌕"; position: absolute; left: 12px; top: 5px; font-size: 21px; color: var(--muted); }
+    .search { width: 100%; padding: 10px 12px 10px 36px; border: 1px solid var(--line); border-radius: 9px; color: var(--text); background: #090c14; }
+    .filter-hint { color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .graph-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 350px); min-height: 390px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; overflow: hidden; background: #0e121cdd; }
+    .graph-scroll { overflow: auto; max-height: 66vh; min-height: 390px; }
+    .graph { width: 100%; min-width: 520px; height: 100%; }
+    .graph-empty { display: grid; place-items: center; min-height: 300px; color: var(--muted); }
+    .commit-row { cursor: pointer; }
+    .commit-row .row-bg { fill: transparent; }
+    .commit-row:hover .row-bg { fill: #20283a80; }
+    .commit-row.selected .row-bg { fill: #182b3966; }
+    .commit-row.filtered .row-bg { fill: #12363b65; }
+    .commit-row.filtered .node { filter: drop-shadow(0 0 8px var(--cyan)); }
+    .commit-row.dimmed { opacity: .25; }
+    .commit-row .subject { fill: #dce4fb; font-size: 12px; }
+    .commit-row .meta { fill: #818ca8; font-size: 10px; }
+    .commit-row .badge { fill: #182333; stroke: #34425e; }
+    .commit-row .badge-text { fill: #b7eaff; font-size: 9px; }
+    .inspector { padding: 20px; border-left: 1px solid var(--line); background: linear-gradient(180deg, #141a29, #10141f); }
+    .inspector-label { color: var(--cyan); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .inspector h3 { margin: 10px 0; font-size: 17px; line-height: 1.35; }
+    .inspector .commit-meta { color: var(--muted); font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+    .concept { margin-top: 20px; padding: 14px; border: 1px solid #31e7ff38; border-radius: 11px; background: #31e7ff09; }
+    .concept-title { margin-bottom: 8px; color: var(--cyan); font-weight: 700; font-size: 12px; }
+    .hebrew { direction: rtl; text-align: right; line-height: 1.8; font-size: 13px; }
+    .file-title { margin: 18px 0 9px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
+    .file-list { display: grid; gap: 6px; max-height: 170px; overflow: auto; }
+    .file { padding: 7px 9px; border-radius: 7px; color: #c5cee3; background: #090c14; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .notice { margin-top: 10px; color: var(--amber); font-size: 11px; }
+    .combo { position: fixed; z-index: 20; top: 18px; left: 50%; transform: translate(-50%, -130%); padding: 14px 23px; border: 1px solid #4effa1; border-radius: 12px; background: #09281c; color: #a7ffcf; font-weight: 900; letter-spacing: .09em; box-shadow: 0 0 35px #4effa155; transition: transform .3s ease; }
+    .combo.show { transform: translate(-50%, 0); }
+    .confetti { position: fixed; z-index: 19; top: -12px; width: 7px; height: 12px; pointer-events: none; animation: fall 1.6s ease-in forwards; }
+    .c0 { left: 12%; background: var(--cyan); animation-delay: 0s; }
+    .c1 { left: 22%; background: var(--pink); animation-delay: .08s; }
+    .c2 { left: 34%; background: var(--green); animation-delay: .13s; }
+    .c3 { left: 46%; background: var(--amber); animation-delay: .04s; }
+    .c4 { left: 58%; background: var(--cyan); animation-delay: .16s; }
+    .c5 { left: 70%; background: var(--pink); animation-delay: .1s; }
+    .c6 { left: 82%; background: var(--green); animation-delay: .2s; }
+    .c7 { left: 91%; background: var(--amber); animation-delay: .06s; }
+    @keyframes fall { to { transform: translateY(105vh) rotate(620deg); opacity: 0; } }
+    .game-modal { position: fixed; z-index: 30; inset: 0; display: none; place-items: center; padding: 20px; background: #05070de8; backdrop-filter: blur(7px); }
+    .game-modal.open { display: grid; }
+    .game-box { width: min(800px, 96vw); border: 1px solid #31e7ff68; border-radius: 16px; background: #0d1320; box-shadow: 0 0 60px #31e7ff20; overflow: hidden; }
+    .game-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+    .game-head h2 { margin: 0; font-size: 16px; }
+    .game-accent { color: var(--cyan); }
+    .game-score { color: var(--green); font: 700 13px ui-monospace, monospace; }
+    .game-help { padding: 10px 18px 0; color: var(--muted); font-size: 11px; }
+    #gameCanvas { display: block; width: 100%; height: min(55vh, 430px); background: radial-gradient(ellipse at 50% 85%, #101e34, #080c16 72%); }
+    .game-foot { display: flex; justify-content: space-between; gap: 12px; padding: 10px 18px 15px; color: var(--muted); font-size: 11px; }
+    @media (max-width: 850px) {
+      .graph-layout { grid-template-columns: 1fr; }
+      .inspector { border-left: 0; border-top: 1px solid var(--line); }
+      .hero { grid-template-columns: 1fr; }
+      .stats { flex-wrap: wrap; }
+    }
+    @media (max-width: 560px) {
+      .app { padding: 16px 12px 35px; }
+      .topline { align-items: flex-start; }
+      .top-actions { flex-direction: column-reverse; align-items: flex-end; }
+      .filter-hint { display: none; }
+      .toolbar { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topline">
+      <div class="brand">
+        <div class="logo">GP</div>
+        <div><h1>GITPULSE</h1><div class="subtitle">INTERACTIVE HISTORY · LEARN · PLAY</div></div>
+      </div>
+      <div class="top-actions">
+        <span class="status" id="repoStatus">Reading repository…</span>
+        <button class="button primary" id="playButton" type="button">▶ Play Bug Blaster</button>
+      </div>
+    </header>
+    <section class="hero">
+      <div><h2>Your history, in a new light.</h2><p>Explore branches, search commits, and turn clean history into a combo streak.</p></div>
+      <div class="stats">
+        <div class="stat"><strong id="commitCount">—</strong><span>Commits</span></div>
+        <div class="stat"><strong id="branchCount">—</strong><span>Branches</span></div>
+        <div class="stat"><strong id="streakCount">0</strong><span>Session combo</span></div>
+      </div>
+    </section>
+    <div class="toolbar">
+      <div class="search-wrap"><input class="search" id="search" type="search" placeholder="Filter by file, author, branch, or message…" aria-label="Filter Git commits"></div>
+      <span class="filter-hint" id="filterCount">All commits</span>
+    </div>
+    <section class="graph-layout">
+      <div class="graph-scroll" id="graphScroll"><svg class="graph" id="graph" role="img" aria-label="Interactive Git commit graph"></svg></div>
+      <aside class="inspector" id="inspector" aria-live="polite"></aside>
+    </section>
+  </main>
+  <div class="combo" id="combo">COMBO x2! NEW COMMIT DETECTED!</div>
+  <div class="game-modal" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gameTitle">
+    <section class="game-box">
+      <header class="game-head"><h2 id="gameTitle">BUG BLASTER <span class="game-accent">/ GIT LANES</span></h2><div class="game-score">SCORE <span id="score">0</span> · BEST <span id="bestScore">0</span></div></header>
+      <div class="game-help">← → / ↑ ↓ to pilot · SPACE to fire · collect green commits, blast red conflicts</div>
+      <canvas id="gameCanvas" aria-label="Bug Blaster game canvas"></canvas>
+      <footer class="game-foot"><span>Clean commits +10 · Merge conflicts +25 · collision −5</span><button class="button" type="button" id="closeGame">Close · Esc</button></footer>
+    </section>
+  </div>
+  <script nonce="{{nonce}}">
+    const vscode = acquireVsCodeApi();
+    const graph = document.getElementById('graph');
+    const search = document.getElementById('search');
+    const inspector = document.getElementById('inspector');
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    const palette = ['#31e7ff', '#ff4fd8', '#4effa1', '#ffc857', '#9c83ff', '#ff7b72'];
+    let commits = [];
+    let selectedHash = null;
+    let demo = false;
+    let repoFileCount = 0;
+    let streak = 0;
+    let gameSeed = 1;
+
+    function branchName(ref) {
+      return ref.replace(/^HEAD -> /, '').replace(/^origin\//, '');
+    }
+    function branchColor(name) {
+      let sum = 0;
+      for (let i = 0; i < name.length; i++) sum = (sum * 31 + name.charCodeAt(i)) >>> 0;
+      return palette[sum % palette.length];
+    }
+    function shortHash(hash) { return hash.slice(0, 7); }
+    function svg(tag, attrs, parent) {
+      const node = document.createElementNS(SVG_NS, tag);
+      Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+    function conceptFor(commit) {
+      if (commit.parents.length > 1) return ['מיזוג (Merge)', 'המיזוג מחבר בין שני קווי היסטוריה. השינוי הזה שילב את העבודה מענף אחד לתוך ענף אחר.'];
+      if (commit.refs.some((ref) => !ref.startsWith('HEAD -> '))) return ['ענף (Branch)', 'ענף הוא שם שניתן לקו עבודה. הוא מאפשר לפתח רעיון בנפרד, בלי לשנות מיד את הענף הראשי.'];
+      if (!commit.parents.length) return ['קומיט ראשון (Initial commit)', 'קומיט הוא תמונת מצב שמורה של הפרויקט. זהו השורש שממנו מתחילה ההיסטוריה הזאת.'];
+      return ['קומיט (Commit)', 'קומיט שומר תמונת מצב של הקבצים יחד עם הודעה. קומיטים קטנים וברורים עוזרים להבין מה השתנה ומתי.'];
+    }
+    function renderInspector(commit) {
+      if (!commit) {
+        inspector.innerHTML = '<div class="inspector-label">Commit inspector</div><div class="concept"><div class="concept-title">בחרו נקודה בגרף</div><div class="hebrew">לחצו על קומיט כדי לראות מה השתנה, אילו קבצים הושפעו, ואיזה מושג Git קשור אליו.</div></div>';
+        return;
+      }
+      const [conceptTitle, explanation] = conceptFor(commit);
+      const mergeText = commit.parents.length > 1 ? 'זהו קומיט מיזוג שמחבר בין ענפים.' : 'זה לא קומיט מיזוג.';
+      const branchText = commit.refs.length ? 'ענפים והפניות: ' + commit.refs.map(branchName).join(', ') : 'לא מוצגת הפניה של ענף לקומיט הזה.';
+      const files = commit.files.length ? commit.files.map((file) => '<div class="file"></div>').join('') : '<div class="file">אין רשימת קבצים זמינה</div>';
+      inspector.innerHTML = '<div class="inspector-label">Commit inspector</div><h3></h3><div class="commit-meta"></div><div class="concept"><div class="concept-title"></div><div class="hebrew"></div></div><div class="file-title">קבצים ששונו · ' + commit.files.length + '</div><div class="file-list">' + files + '</div>';
+      inspector.querySelector('h3').textContent = commit.message;
+      inspector.querySelector('.commit-meta').textContent = shortHash(commit.hash) + ' · ' + commit.author + ' · ' + new Date(commit.date).toLocaleString() + ' · ' + mergeText + ' ' + branchText;
+      inspector.querySelector('.concept-title').textContent = conceptTitle;
+      inspector.querySelector('.hebrew').textContent = explanation;
+      inspector.querySelectorAll('.file').forEach((node, index) => {
+        if (commit.files[index]) node.textContent = commit.files[index];
+      });
+    }
+    function renderGraph() {
+      graph.replaceChildren();
+      const term = search.value.trim().toLowerCase();
+      const rowHeight = 62;
+      const top = 36;
+      const laneX = new Map();
+      const pendingParents = new Map();
+      let nextLane = 0;
+      const positions = commits.map((commit, index) => {
+        let lane = pendingParents.get(commit.hash);
+        if (lane === undefined) lane = nextLane++;
+        pendingParents.delete(commit.hash);
+        if (commit.parents.length) {
+          pendingParents.set(commit.parents[0], lane);
+          for (let i = 1; i < commit.parents.length; i++) {
+            if (!pendingParents.has(commit.parents[i])) pendingParents.set(commit.parents[i], nextLane++);
+          }
+        }
+        laneX.set(commit.hash, lane);
+        return { x: 34 + lane * 54, y: top + index * rowHeight };
+      });
+      const widestLane = Math.max(0, ...Array.from(laneX.values()));
+      const width = Math.max(520, 510 + widestLane * 54);
+      graph.setAttribute('viewBox', '0 0 ' + width + ' ' + (top * 2 + commits.length * rowHeight));
+      graph.setAttribute('height', String(top * 2 + commits.length * rowHeight));
+
+      commits.forEach((commit, index) => {
+        const point = positions[index];
+        const lane = laneX.get(commit.hash);
+        const mainRef = commit.refs.map(branchName)[0] || 'main';
+        const color = branchColor(mainRef);
+        commit.parents.forEach((parent, parentIndex) => {
+          const targetIndex = commits.findIndex((item) => item.hash === parent);
+          if (targetIndex < 0) return;
+          const target = positions[targetIndex];
+          const parentLane = laneX.get(parent);
+          const edge = svg('path', {
+            d: 'M ' + point.x + ' ' + point.y + ' C ' + point.x + ' ' + (point.y + 22) + ', ' + target.x + ' ' + (target.y - 22) + ', ' + target.x + ' ' + target.y,
+            fill: 'none', stroke: color, 'stroke-width': parentIndex === 0 ? 2 : 1.5, opacity: parentIndex === 0 ? .7 : .45
+          }, graph);
+          edge.setAttribute('data-parent-lane', String(parentLane));
+        });
+      });
+      let visible = 0;
+      commits.forEach((commit, index) => {
+        const point = positions[index];
+        const haystack = [commit.message, commit.author, commit.refs.join(' '), commit.files.join(' ')].join(' ').toLowerCase();
+        const match = !term || haystack.includes(term);
+        if (match) visible++;
+        const row = svg('g', {
+          class: 'commit-row' + (match && term ? ' filtered' : term ? ' dimmed' : '') + (selectedHash === commit.hash ? ' selected' : ''),
+          transform: 'translate(0 ' + point.y + ')',
+          tabindex: '0',
+          role: 'button',
+          'aria-label': commit.message + ', ' + shortHash(commit.hash)
+        }, graph);
+        svg('rect', { class: 'row-bg', x: 0, y: -27, width, height: 54, rx: 7 }, row);
+        const color = branchColor(commit.refs.map(branchName)[0] || 'main');
+        svg('circle', { class: 'node', cx: point.x, cy: 0, r: commit.parents.length > 1 ? 8 : 6, fill: '#0e121c', stroke: color, 'stroke-width': 3 }, row);
+        svg('text', { x: point.x + 17, y: -5, class: 'subject' }, row).textContent = commit.message;
+        svg('text', { x: point.x + 17, y: 13, class: 'meta' }, row).textContent = shortHash(commit.hash) + '  ·  ' + commit.author + '  ·  ' + new Date(commit.date).toLocaleDateString();
+        let badgeX = point.x + 17;
+        commit.refs.slice(0, 3).forEach((ref) => {
+          const label = branchName(ref);
+          const badgeWidth = Math.min(120, Math.max(42, label.length * 6 + 14));
+          svg('rect', { class: 'badge', x: badgeX, y: 20, width: badgeWidth, height: 16, rx: 7, stroke: branchColor(label) }, row);
+          svg('text', { class: 'badge-text', x: badgeX + 7, y: 31 }, row).textContent = label;
+          badgeX += badgeWidth + 6;
+        });
+        row.addEventListener('click', () => {
+          selectedHash = commit.hash;
+          renderInspector(commit);
+          renderGraph();
+        });
+        row.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            row.click();
+          }
+        });
+      });
+      document.getElementById('filterCount').textContent = term ? visible + ' of ' + commits.length + ' matching' : 'All commits';
+      if (!commits.length) graph.innerHTML = '';
+    }
+    function updateHistory(data) {
+      commits = data.commits || [];
+      demo = Boolean(data.demo);
+      repoFileCount = data.fileCount || 0;
+      gameSeed = Math.max(1, commits.length * 7 + repoFileCount * 3);
+      const branches = new Set(commits.flatMap((commit) => commit.refs.map(branchName)));
+      document.getElementById('commitCount').textContent = commits.length;
+      document.getElementById('branchCount').textContent = branches.size;
+      document.getElementById('repoStatus').textContent = demo ? 'Demo history · open a Git workspace for your history' : 'Live repository · checking every 2 seconds';
+      if (!selectedHash || !commits.some((commit) => commit.hash === selectedHash)) selectedHash = commits[0] && commits[0].hash;
+      renderGraph();
+      renderInspector(commits.find((commit) => commit.hash === selectedHash));
+    }
+    search.addEventListener('input', renderGraph);
+    window.addEventListener('message', (event) => {
+      const message = event.data;
+      if (message.type === 'history') updateHistory(message);
+      if (message.type === 'notice') document.getElementById('repoStatus').textContent = message.message;
+      if (message.type === 'newCommit') celebrate();
+    });
+    function celebrate() {
+      streak++;
+      document.getElementById('streakCount').textContent = streak;
+      const banner = document.getElementById('combo');
+      banner.textContent = 'COMBO x' + (streak + 1) + '! NEW COMMIT DETECTED!';
+      banner.classList.add('show');
+      for (let i = 0; i < 32; i++) {
+        const piece = document.createElement('i');
+        piece.className = 'confetti c' + (i % 8);
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 1900);
+      }
+      setTimeout(() => banner.classList.remove('show'), 2600);
+    }
+
+    const modal = document.getElementById('gameModal');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let gameRunning = false;
+    let animationFrame = 0;
+    let player;
+    let bullets = [];
+    let hazards = [];
+    let keys = new Set();
+    let score = 0;
+    let lastSpawn = 0;
+    let lastShot = 0;
+    let lastFrame = 0;
+    let bestScore = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
+      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      if (player) {
+        player.x = Math.min(rect.width - 18, Math.max(18, player.x));
+        player.y = Math.min(rect.height - 22, Math.max(22, player.y));
+      }
+    }
+    function openGame() {
+      modal.classList.add('open');
+      score = 0;
+      bullets = [];
+      hazards = [];
+      player = { x: canvas.clientWidth / 2, y: canvas.clientHeight - 42, speed: 4.5 };
+      lastSpawn = 0;
+      lastShot = 0;
+      lastFrame = 0;
+      document.getElementById('score').textContent = '0';
+      bestScore = Number(localStorage.getItem('gitpulseBest') || 0);
+      document.getElementById('bestScore').textContent = bestScore;
+      resizeCanvas();
+      gameRunning = true;
+      cancelAnimationFrame(animationFrame);
+      animationFrame = requestAnimationFrame(gameLoop);
+    }
+    function closeGame() {
+      gameRunning = false;
+      cancelAnimationFrame(animationFrame);
+      modal.classList.remove('open');
+      keys.clear();
+    }
+    function addScore(amount) {
+      score = Math.max(0, score + amount);
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('gitpulseBest', String(bestScore));
+        document.getElementById('bestScore').textContent = bestScore;
+      }
+      document.getElementById('score').textContent = String(score);
+    }
+    function spawnHazard(width) {
+      const isBug = Math.random() < .58;
+      hazards.push({
+        x: 20 + Math.random() * Math.max(1, width - 40),
+        y: -18,
+        type: isBug ? 'bug' : 'orb',
+        speed: 1.1 + Math.random() * 1.2 + Math.min(2, gameSeed / 250),
+        radius: isBug ? 12 : 9
+      });
+    }
+    function gameLoop(timestamp) {
+      if (!gameRunning) return;
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const delta = Math.min(32, timestamp - (lastFrame || timestamp));
+      lastFrame = timestamp;
+      const factor = delta / 16.67;
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineWidth = 1;
+      for (let x = 1; x <= 4; x++) {
+        const laneX = width * x / 5;
+        ctx.strokeStyle = '#31e7ff14';
+        ctx.setLineDash([5, 9]);
+        ctx.beginPath(); ctx.moveTo(laneX, 0); ctx.lineTo(laneX, height); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      if (timestamp - lastSpawn > Math.max(430, 1050 - gameSeed * 2)) {
+        spawnHazard(width);
+        lastSpawn = timestamp;
+      }
+      let dx = 0;
+      let dy = 0;
+      if (keys.has('ArrowLeft')) dx--;
+      if (keys.has('ArrowRight')) dx++;
+      if (keys.has('ArrowUp')) dy--;
+      if (keys.has('ArrowDown')) dy++;
+      player.x = Math.max(16, Math.min(width - 16, player.x + dx * player.speed * factor));
+      player.y = Math.max(18, Math.min(height - 18, player.y + dy * player.speed * factor));
+      if (keys.has(' ') && timestamp - lastShot > 220) {
+        bullets.push({ x: player.x, y: player.y - 14 });
+        lastShot = timestamp;
+      }
+      bullets = bullets.filter((bullet) => bullet.y > -8);
+      bullets.forEach((bullet) => {
+        bullet.y -= 8 * factor;
+        ctx.fillStyle = '#31e7ff';
+        ctx.shadowColor = '#31e7ff';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(bullet.x - 2, bullet.y - 7, 4, 12);
+      });
+      ctx.shadowBlur = 0;
+      hazards = hazards.filter((item) => item.y < height + 20);
+      hazards.forEach((item) => {
+        item.y += item.speed * factor;
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+        ctx.fillStyle = item.type === 'bug' ? '#ff4d61' : '#4effa1';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 13;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        if (Math.hypot(item.x - player.x, item.y - player.y) < item.radius + 11) {
+          item.y = height + 40;
+          addScore(item.type === 'orb' ? 10 : -5);
+        }
+        if (item.type === 'bug') {
+          bullets = bullets.filter((bullet) => {
+            if (Math.hypot(item.x - bullet.x, item.y - bullet.y) < item.radius + 5) {
+              item.y = height + 40;
+              addScore(25);
+              return false;
+            }
+            return true;
+          });
+        }
+      });
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.shadowColor = '#31e7ff';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#a8f8ff';
+      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(11, 12); ctx.lineTo(0, 7); ctx.lineTo(-11, 12); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      animationFrame = requestAnimationFrame(gameLoop);
+    }
+    document.getElementById('playButton').addEventListener('click', openGame);
+    document.getElementById('closeGame').addEventListener('click', closeGame);
+    window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && modal.classList.contains('open')) closeGame();
+      if (!gameRunning) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
+      keys.add(event.key);
+    });
+    window.addEventListener('keyup', (event) => keys.delete(event.key));
+    modal.addEventListener('click', (event) => { if (event.target === modal) closeGame(); });
+  </script>
+</body>
+</html>

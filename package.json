@@ -13,6 +13,7 @@
     "Visualization"
   ],
   "activationEvents": [
+    "onStartupFinished",
     "onCommand:gitpulse.openGraph"
   ],
   "main": "./extension.js",

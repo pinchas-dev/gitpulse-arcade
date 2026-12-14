@@ -50,7 +50,7 @@
     .filter-hint { color: var(--muted); font-size: 11px; white-space: nowrap; }
     .graph-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(285px, 350px); min-height: 390px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; overflow: hidden; background: #0e121cdd; }
     .graph-scroll { overflow: auto; max-height: 66vh; min-height: 390px; }
-    .graph { width: 100%; min-width: 520px; height: 100%; }
+    .graph { display: block; width: 100%; min-width: 520px; }
     .graph-empty { display: grid; place-items: center; min-height: 300px; color: var(--muted); }
     .commit-row { cursor: pointer; }
     .commit-row .row-bg { fill: transparent; }
@@ -231,8 +231,10 @@
       });
       const widestLane = Math.max(0, ...Array.from(laneX.values()));
       const width = Math.max(520, 510 + widestLane * 54);
-      graph.setAttribute('viewBox', '0 0 ' + width + ' ' + (top * 2 + commits.length * rowHeight));
-      graph.setAttribute('height', String(top * 2 + commits.length * rowHeight));
+      const graphHeight = top * 2 + commits.length * rowHeight;
+      graph.setAttribute('viewBox', '0 0 ' + width + ' ' + graphHeight);
+      graph.setAttribute('height', String(graphHeight));
+      graph.style.height = graphHeight + 'px';
 
       commits.forEach((commit, index) => {
         const point = positions[index];
@@ -640,6 +642,7 @@
     });
     window.addEventListener('keyup', (event) => keys.delete(event.key));
     modal.addEventListener('click', (event) => { if (event.target === modal) closeGame(); });
+    vscode.postMessage({ type: 'ready' });
   </script>
 </body>
 </html>

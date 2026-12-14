@@ -35,8 +35,6 @@
     .button { border: 1px solid var(--line); background: #151a28; border-radius: 10px; padding: 10px 14px; cursor: pointer; transition: .18s ease; }
     .button:hover { border-color: var(--cyan); box-shadow: 0 0 16px #31e7ff20; }
     .button.primary { border-color: #31e7ff88; color: #b7f8ff; background: linear-gradient(110deg, #123744, #20203e); font-weight: 700; }
-    .button.auto-launch { padding: 8px 10px; color: var(--green); font-size: 11px; white-space: nowrap; }
-    .button.auto-launch.off { color: var(--muted); }
     .button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
     .hero { margin: 25px 0 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; }
     .hero h2 { margin: 0; font-size: clamp(23px, 3.4vw, 35px); letter-spacing: -.035em; }
@@ -123,7 +121,6 @@
       </div>
       <div class="top-actions">
         <span class="status" id="repoStatus">Reading repository…</span>
-        <button class="button auto-launch" id="autoLaunchToggle" type="button" aria-pressed="true" title="Automatically open Bug Blaster when Git detects a new commit or staged change">Auto-launch: ON</button>
         <button class="button primary" id="playButton" type="button">▶ Play Bug Blaster</button>
       </div>
     </header>
@@ -166,11 +163,8 @@
     let repoFileCount = 0;
     let streak = 0;
     let gameSeed = 1;
-    let autoLaunchEnabled = true;
-    let cooldownUntil = 0;
-    let cooldownTimer = 0;
     let bannerTimer = 0;
-    const processedGitEvents = new Set();
+    let lastHandledSignature = null;
 
     function branchName(ref) {
       return ref.replace(/^HEAD -> /, '').replace(/^origin\//, '');
@@ -312,50 +306,26 @@
       renderInspector(commits.find((commit) => commit.hash === selectedHash));
     }
     search.addEventListener('input', renderGraph);
-    window.addEventListener('message', (event) => {
-      const message = event.data;
-      if (message.type === 'history') updateHistory(message);
-      if (message.type === 'notice') document.getElementById('repoStatus').textContent = message.message;
-      if (message.type === 'workspaceChange') handleWorkspaceChange(message);
-    });
-    function updateAutoLaunchButton() {
-      const button = document.getElementById('autoLaunchToggle');
-      const remaining = Math.max(0, Math.ceil((cooldownUntil - Date.now()) / 1000));
-      button.textContent = 'Auto-launch: ' + (autoLaunchEnabled ? 'ON' : 'OFF') + (remaining ? ' · ' + remaining + 's' : '');
-      button.setAttribute('aria-pressed', String(autoLaunchEnabled));
-      button.classList.toggle('off', !autoLaunchEnabled);
-    }
-    function startAutoLaunchCooldown(duration) {
-      cooldownUntil = Date.now() + duration;
-      clearInterval(cooldownTimer);
-      updateAutoLaunchButton();
-      cooldownTimer = setInterval(() => {
-        updateAutoLaunchButton();
-        if (Date.now() >= cooldownUntil) {
-          clearInterval(cooldownTimer);
-          cooldownTimer = 0;
+    window.addEventListener('message', (message) => {
+      const data = message.data;
+      if (data.type === 'history') updateHistory(data);
+      if (data.type === 'notice') document.getElementById('repoStatus').textContent = data.message;
+      if (data.type === 'gitActivity' && data.signature && data.signature !== lastHandledSignature) {
+        lastHandledSignature = data.signature;
+        if (data.kind === 'commit') {
+          celebrate();
+        } else if (data.kind === 'add') {
+          showActivityBanner('STAGED CHANGES DETECTED · BUG BLASTER READY');
         }
-      }, 250);
-    }
+        openGame();
+      }
+    });
     function showActivityBanner(text) {
       const banner = document.getElementById('combo');
       banner.textContent = text;
       banner.classList.add('show');
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => banner.classList.remove('show'), 2600);
-    }
-    function handleWorkspaceChange(message) {
-      if (!message.eventId || processedGitEvents.has(message.eventId)) return;
-      processedGitEvents.add(message.eventId);
-      if (processedGitEvents.size > 100) processedGitEvents.delete(processedGitEvents.values().next().value);
-      if (message.kind === 'commit') {
-        celebrate();
-      } else {
-        showActivityBanner('STAGED CHANGES DETECTED · BUG BLASTER READY');
-      }
-      if (!autoLaunchEnabled || Date.now() < cooldownUntil) return;
-      if (!gameRunning) openGame();
-      startAutoLaunchCooldown(message.cooldownMs || 8000);
     }
     function celebrate() {
       streak++;
@@ -396,6 +366,7 @@
       }
     }
     function openGame() {
+      if (gameRunning) return;
       modal.classList.add('open');
       score = 0;
       bullets = [];
@@ -417,6 +388,7 @@
       cancelAnimationFrame(animationFrame);
       modal.classList.remove('open');
       keys.clear();
+      lastHandledSignature = null;
     }
     function addScore(amount) {
       score = Math.max(0, score + amount);
@@ -657,11 +629,6 @@
       drawMascot(timestamp);
       animationFrame = requestAnimationFrame(gameLoop);
     }
-    document.getElementById('autoLaunchToggle').addEventListener('click', () => {
-      autoLaunchEnabled = !autoLaunchEnabled;
-      updateAutoLaunchButton();
-    });
-    updateAutoLaunchButton();
     document.getElementById('playButton').addEventListener('click', openGame);
     document.getElementById('closeGame').addEventListener('click', closeGame);
     window.addEventListener('resize', resizeCanvas);

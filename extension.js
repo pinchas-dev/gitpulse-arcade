@@ -1,11 +1,9 @@
 const vscode = require('vscode');
 const cp = require('child_process');
 const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 
 const POLL_INTERVAL_MS = 2000;
-const AUTO_LAUNCH_COOLDOWN_MS = 8000;
 
 function runGit(cwd, args) {
   return new Promise((resolve, reject) => {
@@ -25,36 +23,25 @@ function runGit(cwd, args) {
   });
 }
 
-async function getRepositorySnapshot(cwd) {
-  const headPromise = runGit(cwd, ['rev-parse', '--verify', 'HEAD']).catch((error) => {
+async function getGitActivitySnapshot(cwd) {
+  const headPromise = runGit(cwd, ['rev-parse', 'HEAD']).catch((error) => {
     const detail = String(error.stderr || error.message || '');
     if (/needed a single revision|unknown revision|ambiguous argument ['"]?HEAD/i.test(detail)) {
       return '';
     }
     throw error;
   });
-  const [headOutput, rootOutput, indexPathOutput] = await Promise.all([
+  const [headOutput, stagedChanges, stagedDiff] = await Promise.all([
     headPromise,
-    runGit(cwd, ['rev-parse', '--show-toplevel']),
-    runGit(cwd, ['rev-parse', '--git-path', 'index'])
+    runGit(cwd, ['diff', '--cached', '--name-status']),
+    runGit(cwd, ['diff', '--cached', '--raw'])
   ]);
-  const repositoryRoot = rootOutput.trim();
-  const indexPath = indexPathOutput.trim();
-  const absoluteIndexPath = path.isAbsolute(indexPath)
-    ? indexPath
-    : path.resolve(repositoryRoot, indexPath);
-  let indexContent;
-  try {
-    indexContent = fs.readFileSync(absoluteIndexPath);
-  } catch (error) {
-    if (error.code !== 'ENOENT') {
-      throw error;
-    }
-    indexContent = Buffer.alloc(0);
-  }
   return {
     head: headOutput.trim() || null,
-    index: crypto.createHash('sha256').update(indexContent).digest('hex')
+    stagedChanges: stagedChanges.trim(),
+    stagedSignature: crypto.createHash('sha256')
+      .update(`${stagedChanges}\0${stagedDiff}`)
+      .digest('hex')
   };
 }
 
@@ -141,8 +128,14 @@ function getWebviewHtml(webview, extensionUri) {
 }
 
 function activate(context) {
+  const output = vscode.window.createOutputChannel('GitPulse Arcade');
+  context.subscriptions.push(output);
   context.subscriptions.push(vscode.commands.registerCommand('gitpulse.openGraph', async () => {
-    const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+    const activeEditor = vscode.window.activeTextEditor;
+    const editorFolder = activeEditor
+      ? vscode.workspace.getWorkspaceFolder(activeEditor.document.uri)
+      : undefined;
+    const folder = editorFolder || (vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0]);
     const cwd = folder ? folder.uri.fsPath : undefined;
     const panel = vscode.window.createWebviewPanel(
       'gitpulse.graph',
@@ -174,10 +167,12 @@ function activate(context) {
     await sendHistory();
     if (cwd) {
       try {
-        currentSnapshot = await getRepositorySnapshot(cwd);
+        currentSnapshot = await getGitActivitySnapshot(cwd);
+        output.appendLine(`Watching Git activity in ${cwd}`);
       } catch (error) {
         const detail = String(error.stderr || error.message || 'Unknown Git error').trim();
         if (!/not a git repository/i.test(detail)) {
+          output.appendLine(`Could not start Git activity watcher: ${detail}`);
           vscode.window.showWarningMessage(`GitPulse could not watch Git changes: ${detail}`);
         }
       }
@@ -191,35 +186,34 @@ function activate(context) {
       }
       pollInProgress = true;
       try {
-        const snapshot = await getRepositorySnapshot(cwd);
+        const snapshot = await getGitActivitySnapshot(cwd);
         const previous = currentSnapshot;
         currentSnapshot = snapshot;
         if (!previous) {
           return;
         }
         const commitChanged = snapshot.head !== previous.head;
-        const indexChanged = snapshot.index !== previous.index;
         if (commitChanged && snapshot.head) {
           await sendHistory();
+          output.appendLine(`New commit detected: ${snapshot.head}`);
           panel.webview.postMessage({
-            type: 'workspaceChange',
+            type: 'gitActivity',
             kind: 'commit',
-            eventId: `commit:${snapshot.head}`,
-            hash: snapshot.head,
-            cooldownMs: AUTO_LAUNCH_COOLDOWN_MS
+            signature: `commit:${snapshot.head}`
           });
-        } else if (indexChanged) {
+        } else if (snapshot.stagedSignature !== previous.stagedSignature && snapshot.stagedChanges) {
+          output.appendLine(`Staged change detected:\n${snapshot.stagedChanges}`);
           panel.webview.postMessage({
-            type: 'workspaceChange',
-            kind: 'staging',
-            eventId: `staging:${snapshot.index}`,
-            cooldownMs: AUTO_LAUNCH_COOLDOWN_MS
+            type: 'gitActivity',
+            kind: 'add',
+            signature: `add:${snapshot.stagedSignature}`
           });
         }
         watchWarningShown = false;
       } catch (error) {
         const detail = String(error.stderr || error.message || 'Unknown Git error').trim();
         if (!watchWarningShown && !/not a git repository/i.test(detail)) {
+          output.appendLine(`Git activity watcher error: ${detail}`);
           vscode.window.showWarningMessage(`GitPulse could not watch Git changes: ${detail}`);
           watchWarningShown = true;
         }

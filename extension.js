@@ -89,7 +89,10 @@ async function getRepositoryData(cwd) {
       return { commits, demo: false, fileCount };
     }
   } catch (error) {
-    // Non-Git folders and empty repositories intentionally use the demo history.
+    const detail = String(error.stderr || error.message || 'Unknown Git error').trim();
+    if (!/not a git repository/i.test(detail)) {
+      vscode.window.showWarningMessage(`GitPulse could not read Git history: ${detail}. Showing sample data.`);
+    }
   }
   const commits = demoCommits();
   return { commits, demo: true, fileCount: new Set(commits.flatMap((commit) => commit.files)).size };

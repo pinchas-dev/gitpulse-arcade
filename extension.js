@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const POLL_INTERVAL_MS = 2000;
+const AUTO_LAUNCH_COOLDOWN_MS = 8000;
 
 function runGit(cwd, args) {
   return new Promise((resolve, reject) => {
@@ -22,6 +23,39 @@ function runGit(cwd, args) {
       resolve(stdout);
     });
   });
+}
+
+async function getRepositorySnapshot(cwd) {
+  const headPromise = runGit(cwd, ['rev-parse', '--verify', 'HEAD']).catch((error) => {
+    const detail = String(error.stderr || error.message || '');
+    if (/needed a single revision|unknown revision|ambiguous argument ['"]?HEAD/i.test(detail)) {
+      return '';
+    }
+    throw error;
+  });
+  const [headOutput, rootOutput, indexPathOutput] = await Promise.all([
+    headPromise,
+    runGit(cwd, ['rev-parse', '--show-toplevel']),
+    runGit(cwd, ['rev-parse', '--git-path', 'index'])
+  ]);
+  const repositoryRoot = rootOutput.trim();
+  const indexPath = indexPathOutput.trim();
+  const absoluteIndexPath = path.isAbsolute(indexPath)
+    ? indexPath
+    : path.resolve(repositoryRoot, indexPath);
+  let indexContent;
+  try {
+    indexContent = fs.readFileSync(absoluteIndexPath);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      throw error;
+    }
+    indexContent = Buffer.alloc(0);
+  }
+  return {
+    head: headOutput.trim() || null,
+    index: crypto.createHash('sha256').update(indexContent).digest('hex')
+  };
 }
 
 function demoCommits() {
@@ -126,7 +160,7 @@ function activate(context) {
     }
 
     let active = true;
-    let currentHead;
+    let currentSnapshot;
     const sendHistory = async () => {
       const data = cwd
         ? await getRepositoryData(cwd)
@@ -140,25 +174,57 @@ function activate(context) {
     await sendHistory();
     if (cwd) {
       try {
-        currentHead = (await runGit(cwd, ['rev-parse', 'HEAD'])).trim();
-      } catch {
-        currentHead = undefined;
+        currentSnapshot = await getRepositorySnapshot(cwd);
+      } catch (error) {
+        const detail = String(error.stderr || error.message || 'Unknown Git error').trim();
+        if (!/not a git repository/i.test(detail)) {
+          vscode.window.showWarningMessage(`GitPulse could not watch Git changes: ${detail}`);
+        }
       }
     }
 
+    let pollInProgress = false;
+    let watchWarningShown = false;
     const poller = setInterval(async () => {
-      if (!active || !cwd) {
+      if (!active || !cwd || pollInProgress) {
         return;
       }
+      pollInProgress = true;
       try {
-        const head = (await runGit(cwd, ['rev-parse', 'HEAD'])).trim();
-        if (head && head !== currentHead) {
-          await sendHistory();
-          panel.webview.postMessage({ type: 'newCommit', hash: head });
+        const snapshot = await getRepositorySnapshot(cwd);
+        const previous = currentSnapshot;
+        currentSnapshot = snapshot;
+        if (!previous) {
+          return;
         }
-        currentHead = head;
-      } catch {
-        currentHead = undefined;
+        const commitChanged = snapshot.head !== previous.head;
+        const indexChanged = snapshot.index !== previous.index;
+        if (commitChanged && snapshot.head) {
+          await sendHistory();
+          panel.webview.postMessage({
+            type: 'workspaceChange',
+            kind: 'commit',
+            eventId: `commit:${snapshot.head}`,
+            hash: snapshot.head,
+            cooldownMs: AUTO_LAUNCH_COOLDOWN_MS
+          });
+        } else if (indexChanged) {
+          panel.webview.postMessage({
+            type: 'workspaceChange',
+            kind: 'staging',
+            eventId: `staging:${snapshot.index}`,
+            cooldownMs: AUTO_LAUNCH_COOLDOWN_MS
+          });
+        }
+        watchWarningShown = false;
+      } catch (error) {
+        const detail = String(error.stderr || error.message || 'Unknown Git error').trim();
+        if (!watchWarningShown && !/not a git repository/i.test(detail)) {
+          vscode.window.showWarningMessage(`GitPulse could not watch Git changes: ${detail}`);
+          watchWarningShown = true;
+        }
+      } finally {
+        pollInProgress = false;
       }
     }, POLL_INTERVAL_MS);
 

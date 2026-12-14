@@ -12,7 +12,7 @@ GitPulse Arcade מציג גרף אינטראקטיבי של היסטוריית G
 - **Search and branch colors:** Filter immediately by commit message, file name, author, or branch. Commits on different refs receive consistent neon colors and visible branch badges.
 - **Hebrew commit inspector:** Select a graph node to see the commit summary, changed files, merge status, and a beginner-friendly Hebrew explanation of the related Git concept.
 - **Live commit combo:** Checks `HEAD` every two seconds while the panel is open. A newly observed commit refreshes the graph and celebrates the update with a banner, confetti, and a session streak.
-- **Bug Blaster:** A keyboard-controlled Canvas mini-game seeded from the repository's commit and distinct-file counts. Move with the arrow keys, fire with Space, blast red merge-conflict bugs, and collect green clean-commit orbs.
+- **Bug Blaster:** A keyboard-controlled Canvas mini-game seeded from the repository's commit and distinct-file counts. Pilot an animated neon cat mascot with twitching ears, blinking eyes, a swishing tail, and a jet flame. Move with the arrow keys, fire with Space, blast red merge-conflict bugs, and collect green clean-commit orbs.
 - **Graceful fallback:** A missing workspace, non-Git folder, or empty repository shows sample history instead of a blank screen.
 - **Source Control shortcut:** Open the graph from the Source Control title bar or run `GitPulse: Open Interactive Git Graph & Arcade` from the Command Palette.
 

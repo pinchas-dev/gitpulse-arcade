@@ -356,7 +356,7 @@
       score = 0;
       bullets = [];
       hazards = [];
-      player = { x: canvas.clientWidth / 2, y: canvas.clientHeight - 42, speed: 4.5 };
+      player = { x: canvas.clientWidth / 2, y: canvas.clientHeight - 42, speed: 4.5, tilt: 0 };
       lastSpawn = 0;
       lastShot = 0;
       lastFrame = 0;
@@ -393,6 +393,116 @@
         radius: isBug ? 12 : 9
       });
     }
+    function drawMascot(timestamp) {
+      const bob = Math.sin(timestamp / 150) * 1.2;
+      const tailSway = Math.sin(timestamp / 190) * 4;
+      const earFlick = Math.sin(timestamp / 125) * .09;
+      const blink = Math.pow(Math.max(0, Math.sin(timestamp / 1700)), 28);
+      ctx.save();
+      ctx.translate(player.x, player.y + bob);
+      ctx.rotate(player.tilt);
+
+      const bodyGradient = ctx.createLinearGradient(-12, -16, 12, 17);
+      bodyGradient.addColorStop(0, '#f4ffff');
+      bodyGradient.addColorStop(.52, '#a8f8ff');
+      bodyGradient.addColorStop(1, '#54baff');
+      ctx.shadowColor = '#31e7ff';
+      ctx.shadowBlur = 17;
+
+      ctx.save();
+      ctx.strokeStyle = '#ff9bf0';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(6, 9);
+      ctx.bezierCurveTo(19 + tailSway, 8, 17 - tailSway, 22, 8 + tailSway, 19);
+      ctx.stroke();
+      ctx.shadowColor = '#ff4fd8';
+      ctx.shadowBlur = 11;
+      ctx.fillStyle = '#ff4fd8';
+      ctx.beginPath();
+      ctx.moveTo(-5, 15);
+      ctx.quadraticCurveTo(0, 20 + Math.sin(timestamp / 75) * 5, 5, 15);
+      ctx.quadraticCurveTo(3, 25 + Math.sin(timestamp / 75) * 7, 0, 29 + Math.sin(timestamp / 75) * 8);
+      ctx.quadraticCurveTo(-3, 24 + Math.sin(timestamp / 75) * 7, -5, 15);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = bodyGradient;
+      ctx.beginPath();
+      ctx.ellipse(0, 7, 9, 11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d4fbff';
+      ctx.beginPath();
+      ctx.ellipse(0, 10, 4.5, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#a8f8ff';
+      ctx.beginPath();
+      ctx.ellipse(-8, 11, 3.2, 5, -.2, 0, Math.PI * 2);
+      ctx.ellipse(8, 11, 3.2, 5, .2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(-7, -14);
+      ctx.rotate(-earFlick);
+      ctx.fillStyle = bodyGradient;
+      ctx.beginPath();
+      ctx.moveTo(-5, 4); ctx.lineTo(-4, -7); ctx.quadraticCurveTo(-3, -10, 0, -6); ctx.lineTo(4, 1); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ff80e8';
+      ctx.beginPath();
+      ctx.moveTo(-2.5, 0); ctx.lineTo(-2, -4.5); ctx.lineTo(1.5, 0); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(7, -14);
+      ctx.rotate(earFlick);
+      ctx.fillStyle = bodyGradient;
+      ctx.beginPath();
+      ctx.moveTo(-4, 1); ctx.lineTo(0, -6); ctx.quadraticCurveTo(3, -10, 4, -7); ctx.lineTo(5, 4); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ff80e8';
+      ctx.beginPath();
+      ctx.moveTo(-1.5, 0); ctx.lineTo(2, -4.5); ctx.lineTo(2.5, 0); ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      ctx.fillStyle = bodyGradient;
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 11, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#15263b';
+      const eyeHeight = 3.1 * (1 - blink * .9);
+      ctx.beginPath();
+      ctx.ellipse(-4.2, -6, 1.8, Math.max(.45, eyeHeight), 0, 0, Math.PI * 2);
+      ctx.ellipse(4.2, -6, 1.8, Math.max(.45, eyeHeight), 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (blink < .7) {
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(-4.7, -7, .65, 0, Math.PI * 2);
+        ctx.arc(3.7, -7, .65, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#ff78cf';
+      ctx.beginPath();
+      ctx.moveTo(-1.5, -2.2); ctx.lineTo(1.5, -2.2); ctx.lineTo(0, -.5); ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#45647d';
+      ctx.lineWidth = .8;
+      ctx.beginPath();
+      ctx.moveTo(0, -.5); ctx.lineTo(0, 1.2); ctx.moveTo(0, 1.2); ctx.quadraticCurveTo(-2, 3, -3, 1.4);
+      ctx.moveTo(0, 1.2); ctx.quadraticCurveTo(2, 3, 3, 1.4);
+      ctx.stroke();
+      ctx.strokeStyle = '#eaffff';
+      ctx.lineWidth = .7;
+      ctx.beginPath();
+      ctx.moveTo(-7, -2); ctx.lineTo(-11, -3); ctx.moveTo(-7, 0); ctx.lineTo(-11, 0);
+      ctx.moveTo(7, -2); ctx.lineTo(11, -3); ctx.moveTo(7, 0); ctx.lineTo(11, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
     function gameLoop(timestamp) {
       if (!gameRunning) return;
       const width = canvas.clientWidth;
@@ -421,6 +531,7 @@
       if (keys.has('ArrowDown')) dy++;
       player.x = Math.max(16, Math.min(width - 16, player.x + dx * player.speed * factor));
       player.y = Math.max(18, Math.min(height - 18, player.y + dy * player.speed * factor));
+      player.tilt += (dx * .16 - player.tilt) * Math.min(1, .18 * factor);
       if (keys.has(' ') && timestamp - lastShot > 220) {
         bullets.push({ x: player.x, y: player.y - 14 });
         lastShot = timestamp;
@@ -459,13 +570,7 @@
           });
         }
       });
-      ctx.save();
-      ctx.translate(player.x, player.y);
-      ctx.shadowColor = '#31e7ff';
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = '#a8f8ff';
-      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(11, 12); ctx.lineTo(0, 7); ctx.lineTo(-11, 12); ctx.closePath(); ctx.fill();
-      ctx.restore();
+      drawMascot(timestamp);
       animationFrame = requestAnimationFrame(gameLoop);
     }
     document.getElementById('playButton').addEventListener('click', openGame);

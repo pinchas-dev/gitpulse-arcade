@@ -1,0 +1,45 @@
+{
+  "name": "gitpulse-arcade",
+  "displayName": "GitPulse Arcade",
+  "description": "Explore your Git history, learn Git concepts in Hebrew, and play Bug Blaster.",
+  "version": "1.0.0",
+  "publisher": "gitpulse",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "activationEvents": [
+    "onCommand:gitpulse.openGraph"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitpulse.openGraph",
+        "title": "GitPulse: Open Interactive Git Graph & Arcade",
+        "icon": {
+          "light": "media/gitpulse.svg",
+          "dark": "media/gitpulse.svg"
+        }
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "gitpulse.openGraph",
+          "alt": "Open GitPulse Git Graph & Arcade",
+          "icon": "media/gitpulse.svg",
+          "group": "navigation",
+          "when": "scmProvider == git"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "check": "node --check extension.js"
+  }
+}

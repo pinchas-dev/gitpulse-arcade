@@ -70,6 +70,7 @@
     .concept { margin-top: 20px; padding: 14px; border: 1px solid #31e7ff38; border-radius: 11px; background: #31e7ff09; }
     .concept-title { margin-bottom: 8px; color: var(--cyan); font-weight: 700; font-size: 12px; }
     .hebrew { direction: rtl; text-align: right; line-height: 1.8; font-size: 13px; }
+    .commit-explanation { white-space: pre-line; }
     .file-title { margin: 18px 0 9px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; }
     .file-list { display: grid; gap: 6px; max-height: 170px; overflow: auto; }
     .file { padding: 7px 9px; border-radius: 7px; color: #c5cee3; background: #090c14; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
@@ -178,9 +179,9 @@
       if (parent) parent.appendChild(node);
       return node;
     }
-    function conceptFor(commit) {
+    function conceptFor(commit, childCount) {
       if (commit.parents.length > 1) return ['מיזוג (Merge)', 'המיזוג מחבר בין שני קווי היסטוריה. השינוי הזה שילב את העבודה מענף אחד לתוך ענף אחר.'];
-      if (commit.refs.some((ref) => !ref.startsWith('HEAD -> '))) return ['ענף (Branch)', 'ענף הוא שם שניתן לקו עבודה. הוא מאפשר לפתח רעיון בנפרד, בלי לשנות מיד את הענף הראשי.'];
+      if (childCount > 1) return ['פיצול ענף (Branch point)', 'מכמה קומיטים שונים יצאה עבודה מהנקודה הזאת. ענף מאפשר לפתח רעיון בנפרד, בלי לשנות מיד את הענף הראשי.'];
       if (!commit.parents.length) return ['קומיט ראשון (Initial commit)', 'קומיט הוא תמונת מצב שמורה של הפרויקט. זהו השורש שממנו מתחילה ההיסטוריה הזאת.'];
       return ['קומיט (Commit)', 'קומיט שומר תמונת מצב של הקבצים יחד עם הודעה. קומיטים קטנים וברורים עוזרים להבין מה השתנה ומתי.'];
     }
@@ -189,13 +190,16 @@
         inspector.innerHTML = '<div class="inspector-label">Commit inspector</div><div class="concept"><div class="concept-title">בחרו נקודה בגרף</div><div class="hebrew">לחצו על קומיט כדי לראות מה השתנה, אילו קבצים הושפעו, ואיזה מושג Git קשור אליו.</div></div>';
         return;
       }
-      const [conceptTitle, explanation] = conceptFor(commit);
-      const mergeText = commit.parents.length > 1 ? 'זהו קומיט מיזוג שמחבר בין ענפים.' : 'זה לא קומיט מיזוג.';
-      const branchText = commit.refs.length ? 'ענפים והפניות: ' + commit.refs.map(branchName).join(', ') : 'לא מוצגת הפניה של ענף לקומיט הזה.';
+      const childCount = commits.filter((item) => item.parents.includes(commit.hash)).length;
+      const [conceptTitle, explanation] = conceptFor(commit, childCount);
+      const mergeText = commit.parents.length > 1 ? 'זהו קומיט מיזוג שמחבר בין ענפים.' : 'זה אינו קומיט מיזוג.';
+      const splitText = childCount > 1 ? 'זוהי נקודת פיצול: יותר מקו עבודה אחד ממשיך ממנה.' : 'לא נראית נקודת פיצול בענפים בקומיט הזה.';
+      const branchText = commit.refs.length ? 'הפניות ענף: ' + commit.refs.map(branchName).join(', ') : 'אין הפניית ענף שמוצגת לקומיט הזה.';
       const files = commit.files.length ? commit.files.map((file) => '<div class="file"></div>').join('') : '<div class="file">אין רשימת קבצים זמינה</div>';
-      inspector.innerHTML = '<div class="inspector-label">Commit inspector</div><h3></h3><div class="commit-meta"></div><div class="concept"><div class="concept-title"></div><div class="hebrew"></div></div><div class="file-title">קבצים ששונו · ' + commit.files.length + '</div><div class="file-list">' + files + '</div>';
+      inspector.innerHTML = '<div class="inspector-label">Commit inspector</div><h3></h3><div class="commit-meta"></div><div class="hebrew commit-explanation"></div><div class="concept"><div class="concept-title"></div><div class="hebrew"></div></div><div class="file-title">קבצים ששונו · ' + commit.files.length + '</div><div class="file-list">' + files + '</div>';
       inspector.querySelector('h3').textContent = commit.message;
-      inspector.querySelector('.commit-meta').textContent = shortHash(commit.hash) + ' · ' + commit.author + ' · ' + new Date(commit.date).toLocaleString() + ' · ' + mergeText + ' ' + branchText;
+      inspector.querySelector('.commit-meta').textContent = shortHash(commit.hash) + ' · ' + commit.author + ' · ' + new Date(commit.date).toLocaleString() + ' · ' + branchText;
+      inspector.querySelector('.commit-explanation').textContent = 'מה השתנה: ' + commit.message + '\n' + mergeText + ' ' + splitText;
       inspector.querySelector('.concept-title').textContent = conceptTitle;
       inspector.querySelector('.hebrew').textContent = explanation;
       inspector.querySelectorAll('.file').forEach((node, index) => {
